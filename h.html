@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Dò Mìn</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(circle at top, #1e293b, #0f172a);
+    color: #f8fafc;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 20px;
+  }
+  .game {
+    background: #1e293b;
+    padding: 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    max-width: 96vw;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+  .badge {
+    background: #0f172a;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font: 700 17px 'Consolas', monospace;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  #mines { color: #fb7185; }
+  #timer { color: #38bdf8; }
+  .face {
+    font-size: 22px;
+    width: 44px;
+    height: 40px;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: #334155;
+    transition: transform 0.12s, background 0.15s;
+  }
+  .face:hover { background: #475569; transform: scale(1.06); }
+  .face:active { transform: scale(0.95); }
+  .board-wrap { overflow-x: auto; padding-bottom: 2px; }
+  .board {
+    display: grid;
+    gap: 3px;
+    background: #0f172a;
+    padding: 6px;
+    border-radius: 12px;
+    user-select: none;
+    width: max-content;
+  }
+  .cell {
+    width: 30px;
+    height: 30px;
+    background: linear-gradient(145deg, #3b4b63, #2c394b);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 3px rgba(0, 0, 0, 0.25);
+    font: 700 15px 'Consolas', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.12s, transform 0.08s;
+  }
+  .cell:hover:not(.open) {
+    background: linear-gradient(145deg, #475975, #36455a);
+    transform: translateY(-1px);
+  }
+  .cell:active:not(.open) { transform: scale(0.93); }
+  .cell.open {
+    background: #162032;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    cursor: default;
+    animation: pop 0.14s ease-out;
+  }
+  @keyframes pop {
+    from { transform: scale(0.85); opacity: 0.6; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .cell.hit { background: #dc2626; box-shadow: 0 0 12px rgba(220, 38, 38, 0.6); }
+  .cell.mine { background: #3f1d2e; }
+  .cell.wrong { background: #451a03; }
+  .c1 { color: #60a5fa; } .c2 { color: #4ade80; } .c3 { color: #f87171; } .c4 { color: #c084fc; }
+  .c5 { color: #fbbf24; } .c6 { color: #22d3ee; } .c7 { color: #f472b6; } .c8 { color: #94a3b8; }
+
+  dialog {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    min-width: 240px;
+  }
+  dialog::backdrop { background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); }
+  .presets, .fields { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .fields label { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #cbd5e1; }
+  .fields input {
+    width: 72px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #f8fafc;
+    font: 600 14px 'Consolas', monospace;
+    text-align: center;
+  }
+  dialog button {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #334155;
+    color: #f8fafc;
+    font-size: 14px;
+    transition: background 0.15s;
+  }
+  dialog button:hover { background: #475569; }
+  .primary { background: #38bdf8 !important; color: #0f172a !important; font-weight: 700; width: 100%; border: none !important; }
+  .primary:hover { background: #7dd3fc !important; }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="top">
+    <span class="badge" id="mines">🚩 010</span>
+    <button class="face" id="face" title="Cài đặt / Chơi mới">🙂</button>
+    <span class="badge" id="timer">⏱ 000</span>
+  </div>
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="presets">
+    <button onclick="apply(9,9,10)">Dễ (9×9 · 10 mìn)</button>
+    <button onclick="apply(16,16,40)">Trung bình (16×16 · 40 mìn)</button>
+    <button onclick="apply(16,30,99)">Khó (16×30 · 99 mìn)</button>
+  </div>
+  <div class="fields">
+    <label>Số hàng <input type="number" id="inR" min="5" max="30" value="9"></label>
+    <label>Số cột <input type="number" id="inC" min="5" max="30" value="9"></label>
+    <label>Số mìn <input type="number" id="inM" min="1" value="10"></label>
+  </div>
+  <button class="primary" onclick="apply(+inR.value,+inC.value,+inM.value)">Chơi mới</button>
+</dialog>
+
+<script>
+let rows = 9, cols = 9, totalMines = 10;
+let mines, opened, flags, counts, cells, first, over, sec, timerId;
+
+const boardEl = document.getElementById("board");
+const faceEl = document.getElementById("face");
+const minesEl = document.getElementById("mines");
+const timerEl = document.getElementById("timer");
+const dlg = document.getElementById("dlg");
+
+faceEl.onclick = () => {
+  inR.value = rows; inC.value = cols; inM.value = totalMines;
+  dlg.showModal();
+};
+
+function apply(r, c, m) {
+  rows = Math.max(5, Math.min(30, r || 9));
+  cols = Math.max(5, Math.min(30, c || 9));
+  totalMines = Math.max(1, Math.min(rows * cols - 9, m || 10));
+  dlg.close();
+  newGame();
+}
+
+function neighbors(r, c) {
+  const res = [];
+  for (let nr = Math.max(0, r - 1); nr <= Math.min(rows - 1, r + 1); nr++)
+    for (let nc = Math.max(0, c - 1); nc <= Math.min(cols - 1, c + 1); nc++)
+      if (nr !== r || nc !== c) res.push([nr, nc]);
+  return res;
+}
+
+function newGame() {
+  clearInterval(timerId);
+  first = true; over = false; sec = 0;
+  mines = new Set(); opened = new Set(); flags = new Set();
+  counts = Array.from({ length: rows }, () => Array(cols).fill(0));
+  cells = Array.from({ length: rows }, () => Array(cols));
+
+  faceEl.textContent = "🙂";
+  minesEl.textContent = `🚩 ${String(totalMines).padStart(3, "0")}`;
+  timerEl.textContent = "⏱ 000";
+
+  boardEl.style.gridTemplateColumns = `repeat(${cols}, 30px)`;
+  boardEl.innerHTML = "";
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const el = document.createElement("div");
+      el.className = "cell";
+      el.onclick = () => leftClick(r, c);
+      el.oncontextmenu = e => { e.preventDefault(); rightClick(r, c); };
+      boardEl.appendChild(el);
+      cells[r][c] = el;
+    }
+  }
+}
+
+function placeMines(sr, sc) {
+  const safe = new Set([`${sr},${sc}`, ...neighbors(sr, sc).map(([r, c]) => `${r},${c}`)]);
+  const pool = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      if (!safe.has(`${r},${c}`)) pool.push([r, c]);
+
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  for (const [r, c] of pool.slice(0, totalMines)) {
+    mines.add(`${r},${c}`);
+    for (const [nr, nc] of neighbors(r, c)) counts[nr][nc]++;
+  }
+}
+
+function leftClick(r, c) {
+  const key = `${r},${c}`;
+  if (over || flags.has(key)) return;
+  if (first) {
+    first = false;
+    placeMines(r, c);
+    timerId = setInterval(() => {
+      sec = Math.min(sec + 1, 999);
+      timerEl.textContent = `⏱ ${String(sec).padStart(3, "0")}`;
+    }, 1000);
+  }
+  if (opened.has(key)) {
+    const adj = neighbors(r, c);
+    const fCount = adj.filter(([nr, nc]) => flags.has(`${nr},${nc}`)).length;
+    if (counts[r][c] > 0 && fCount === counts[r][c]) {
+      for (const [nr, nc] of adj) {
+        const nk = `${nr},${nc}`;
+        if (!flags.has(nk) && !opened.has(nk)) {
+          if (mines.has(nk)) return endGame(false, nr, nc);
+          reveal(nr, nc);
+        }
+      }
+      if (opened.size === rows * cols - totalMines) endGame(true);
+    }
+    return;
+  }
+  if (mines.has(key)) return endGame(false, r, c);
+  reveal(r, c);
+  if (opened.size === rows * cols - totalMines) endGame(true);
+}
+
+function rightClick(r, c) {
+  const key = `${r},${c}`;
+  if (over || opened.has(key)) return;
+  if (flags.has(key)) {
+    flags.delete(key);
+    cells[r][c].textContent = "";
+  } else {
+    flags.add(key);
+    cells[r][c].textContent = "🚩";
+  }
+  minesEl.textContent = `🚩 ${String(totalMines - flags.size).padStart(3, "0")}`;
+}
+
+function reveal(sr, sc) {
+  const q = [[sr, sc]];
+  opened.add(`${sr},${sc}`);
+  while (q.length) {
+    const [r, c] = q.shift();
+    const val = counts[r][c];
+    const el = cells[r][c];
+    el.classList.add("open");
+    if (val > 0) {
+      el.textContent = val;
+      el.classList.add(`c${val}`);
+    } else {
+      for (const [nr, nc] of neighbors(r, c)) {
+        const nk = `${nr},${nc}`;
+        if (!opened.has(nk) && !flags.has(nk)) {
+          opened.add(nk);
+          q.push([nr, nc]);
+        }
+      }
+    }
+  }
+}
+
+function endGame(won, hr = -1, hc = -1) {
+  over = true;
+  clearInterval(timerId);
+  faceEl.textContent = won ? "😎" : "😵";
+  if (won) {
+    minesEl.textContent = "🚩 000";
+    for (const key of mines) {
+      const [r, c] = key.split(",").map(Number);
+      cells[r][c].textContent = "🚩";
+    }
+  } else {
+    for (const key of mines) {
+      const [r, c] = key.split(",").map(Number);
+      if (r === hr && c === hc) {
+        cells[r][c].textContent = "💥";
+        cells[r][c].classList.add("open", "hit");
+      } else if (!flags.has(key)) {
+        cells[r][c].textContent = "💣";
+        cells[r][c].classList.add("open", "mine");
+      }
+    }
+    for (const key of flags) {
+      if (!mines.has(key)) {
+        const [r, c] = key.split(",").map(Number);
+        cells[r][c].textContent = "❌";
+        cells[r][c].classList.add("wrong");
+      }
+    }
+  }
+}
+
+newGame();
+</script>
+</body>
+</html>
